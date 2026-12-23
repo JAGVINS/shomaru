@@ -1,0 +1,71 @@
+SHOMARU WEBSITE — COMPLETE REQUIREMENTS
+========================================
+Scope and delivery
+- Build a premium, lightweight, responsive men's leather footwear ecommerce website.
+- Stack: Vue 3, Vite, JavaScript Composition API, Vue Router, Pinia, Tailwind CSS, Axios, Lucide Vue Next.
+- Backend: Supabase PostgreSQL, Auth, Storage and Edge Functions. No Frappe, ERPNext, Django, Express or dedicated VPS.
+- Hosting plan: Netlify frontend, Supabase backend, GitHub source, initial Netlify subdomain.
+- Use free tiers where practical; check current provider quotas, commercial terms and operational requirements before launch.
+- Deliver working product browsing, product details, cart, checkout, order tracking and admin tools; no fake payment success.
+
+Brand and visual design
+- Brand: SHOMARU; temporary typography logo, replaceable with SVG.
+- Colors: Flagstone #575750, Olivewood #555B35, Charcoal #242522, Ivory #F2EEE5, Muted Gold #B8A36A, White #FFFFFF.
+- Premium minimalist layout, serif headings, clean sans-serif body, whitespace, restrained motion/shadows, polished photography.
+- Mobile-first and accessible; no horizontal overflow; touch-friendly controls and sticky mobile add-to-cart.
+- Homepage: announcement, responsive nav, hero “Crafted for Every Step”, “Timeless Leather. Refined Style. Everyday Comfort.”, collection CTA, categories, best sellers, brand story, craftsmanship, labeled demo testimonials, newsletter, footer.
+- Shop: Supabase products, search, category and price filters, popularity/price sorting, pagination, sizes, price/discount and add-to-cart.
+- Categories: Formal Shoes, Oxford Shoes, Derby Shoes, Loafers, Casual Shoes, Chelsea Boots.
+- Product details: gallery/thumbnails, product data, material, colors, Indian shoe sizes, quantity, validated add-to-cart, buy-now, delivery placeholder, specifications and related products.
+- Cart: image, name, selected size, price, quantity, removal, subtotal/shipping/discount/total, continue shopping, checkout; persist using Pinia + localStorage initially.
+- Checkout fields: name, email, phone, full address, city, state, PIN; show server-calculated order summary.
+- Order success/tracking and responsive admin dashboard.
+
+Database and security
+- products: UUID id, name, unique slug, description, category, integer price/compare_at_price, material, images JSON, available_sizes, stock_quantity, is_active, is_featured, timestamps.
+- profiles: auth user id, full name, phone, address, city, state, PIN, timestamps.
+- orders: UUID id, nullable user id for guest checkout, customer details, shipping address, subtotal/shipping/discount/total, payment method/status, order status, Razorpay ids, creation time.
+- order_items: order/product ids, immutable product name and price snapshots, selected size, quantity, subtotal.
+- Optional server-side cart_items; localStorage is sufficient initially.
+- RLS: public reads active products; only secure admins manage catalog and images; users access only own profiles/orders; guest orders never publicly readable.
+- Order writes and all totals/payment status changes only through trusted Edge Functions. Never trust frontend prices, stock, sizes, totals or payment callbacks.
+- Validate stock, active product, size, quantity, price, address and idempotency server-side; handle concurrent stock updates transactionally.
+- Admin authorization must be server-enforced; never rely on frontend-only checks.
+- Storage product images publicly readable; only authorized admins upload/update/delete.
+- Never expose service-role or Razorpay secrets in frontend or GitHub.
+
+Payments and Edge Functions
+- COD creates order with pending payment status.
+- UPI must use a verified payment provider; Razorpay order creation and signature verification happen server-side.
+- Mark online payment paid only after signature verification; support failure/retry without duplicate orders.
+- Implement: create-order, create-cod-order, create-razorpay-order, verify-razorpay-payment, get-order-status, send-order-notification.
+- Edge Functions enforce authentication where relevant, input validation, idempotency, secure secrets, error handling, stock checks and database transaction semantics.
+- No fake checkout or payment-success behavior.
+
+Admin
+- Secure role-gated dashboard: list/create/edit products, upload images, manage price/sizes/stock/active/featured state, view orders/customer details, update allowed order statuses.
+- Only authorized administrators may invoke admin operations.
+
+Images, performance and SEO
+- Multiple product images, responsive dimensions, lazy loading, placeholders; prefer WebP/AVIF when available.
+- Use verified product imagery and claims; do not invent material/specifications. Label demo testimonials and development sample data clearly.
+- Lazy-load Vue Router pages; minimize dependencies and requests; cache appropriately; paginate; avoid layout shifts.
+- Accessible semantic controls, keyboard support, image alt text, page titles/descriptions, responsive layouts and Lighthouse/Core Web Vitals focus.
+
+Configuration and operations
+- .env.example contains VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY only.
+- Razorpay credentials and service-role key only in Supabase Edge Function secrets.
+- Include local setup, migrations, seed-data guidance, Supabase deployment, Netlify deployment, GitHub workflow and production checklist in README.
+- Test product browsing, search/filter/sort, size validation, cart persistence, stock/price validation, COD, payment success/failure/retry, order privacy and admin authorization.
+- Verify current Netlify/Supabase free-tier quotas and terms before launch; free-tier availability does not itself guarantee commercial suitability.
+
+Implementation phases
+1. Frontend UI with clearly labeled demo data.
+2. Supabase schema, migrations and RLS. (Current work)
+3. Supabase product listing/detail integration.
+4. Cart integration and persistence.
+5. Checkout and secure COD order creation.
+6. Razorpay/UPI gateway integration and verification.
+7. Admin product/order management.
+8. Ecommerce/security flow verification.
+9. Deployment to Netlify and Supabase.

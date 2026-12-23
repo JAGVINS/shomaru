@@ -1,0 +1,46 @@
+import { defineStore } from 'pinia'
+import { isSupabaseConfigured } from '../lib/supabase'
+
+const KEY = 'shomaru-cart'
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
+// Bags saved while browsing the demo catalogue hold ids the database never had.
+const knownId = id => !isSupabaseConfigured || UUID.test(id)
+
+function load() {
+  try {
+    const data = JSON.parse(localStorage.getItem(KEY) || '[]')
+    return Array.isArray(data) ? data.filter(i => i && i.id && knownId(i.id) && i.size && Number(i.qty) > 0) : []
+  } catch {
+    return []
+  }
+}
+
+const clampQty = q => Math.min(8, Math.max(1, Math.floor(Number(q)) || 1))
+
+export const useCart = defineStore('cart', {
+  state: () => ({ items: load() }),
+  getters: {
+    count: s => s.items.reduce((n, i) => n + i.qty, 0),
+    total: s => s.items.reduce((n, i) => n + i.price * i.qty, 0),
+  },
+  actions: {
+    persist() {
+      localStorage.setItem(KEY, JSON.stringify(this.items))
+    },
+    add(product, size, qty = 1) {
+      if (!product || !size) return
+      const row = this.items.find(i => i.id === product.id && i.size === size)
+      if (row) row.qty = clampQty(row.qty + clampQty(qty))
+      else this.items.push({ id: product.id, name: product.name, price: product.price, image: product.image, size, qty: clampQty(qty) })
+      this.persist()
+    },
+    remove(id, size) {
+      this.items = this.items.filter(i => !(i.id === id && i.size === size))
+      this.persist()
+    },
+    update(item, qty) {
+      item.qty = clampQty(qty)
+      this.persist()
+    },
+  },
+})

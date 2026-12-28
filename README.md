@@ -1,8 +1,8 @@
 # SHOMARU storefront
 
-Vue 3 + Vite storefront backed by Supabase. Phases 1–3 of `WEBSITE_REQUIREMENTS.txt`
-are in place: UI, database schema with RLS, and live product listing and detail pages.
-Checkout, payments and admin are later phases.
+Vue 3 + Vite storefront backed by Supabase. Phases 1–5 of `WEBSITE_REQUIREMENTS.txt`
+are in place: UI, database schema with RLS, live products, cart, and Cash on Delivery checkout.
+Online payments and admin are later phases.
 
 ## Run locally
 
@@ -19,15 +19,23 @@ banner. Production builds never use demo data; without credentials they show an 
 1. Create a Supabase project, then apply the migrations:
    ```sh
    npx supabase login
-   npx supabase init        # once; creates supabase/config.toml
    npx supabase link --project-ref <project-ref>
    npx supabase db push
+   npx supabase functions deploy create-cod-order --use-api
    ```
 2. For a development project only, load the sample products by running `supabase/seed.sql`
    in the SQL Editor. Never seed production.
 3. Copy `.env.example` to `.env` and fill in the project URL and the anon (publishable) key.
    Never put the service-role/secret key here: every `VITE_` value ships to the browser.
 4. Restart `npm run dev`. The demo banner disappears once both values are set.
+
+## Deploy to Netlify
+
+1. Push to GitHub and import the repository in Netlify. `netlify.toml` sets the build
+   command, publish folder and page-refresh rule.
+2. Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` as environment variables, then deploy.
+3. Before launch: add contact details in `src/data/store.js`, replace the sample products,
+   review `/shipping-returns` and `/privacy`, and place one test order.
 
 ## Product data
 

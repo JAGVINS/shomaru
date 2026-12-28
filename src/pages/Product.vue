@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onWatcherCleanup, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { MAX_QTY, formatPrice } from '../data/catalog'
+import { FREE_SHIPPING_FROM, MAX_QTY, SHIPPING_CHARGE, formatPrice } from '../data/catalog'
 import { getProduct, listRelated } from '../services/products'
 import { usePageMeta } from '../composables/usePageMeta'
 import { useCart } from '../stores/cart'
@@ -102,9 +102,9 @@ usePageMeta(
           <div><dt>Category</dt><dd>{{product.category}}</dd></div>
           <div v-if="product.material"><dt>Material</dt><dd>{{product.material}}</dd></div>
           <div v-if="product.sizes.length"><dt>Indian sizes</dt><dd>{{product.sizes.join(', ')}}</dd></div>
-          <div><dt>Delivery</dt><dd>Estimates will be shown at checkout</dd></div>
+          <div><dt>Delivery</dt><dd>{{formatPrice(SHIPPING_CHARGE)}}, free on orders of {{formatPrice(FREE_SHIPPING_FROM)}} or more</dd></div>
         </dl>
-        <p>Complimentary delivery on orders above ₹2,999<br>Easy exchange within 7 days</p>
+        <p>Cash on Delivery · Exchange within 7 days<br><RouterLink class="text-link" to="/shipping-returns">Shipping &amp; exchanges</RouterLink></p>
       </div>
     </div>
     <section v-if="related.length" class="section">

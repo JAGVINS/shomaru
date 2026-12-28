@@ -92,6 +92,12 @@ export async function getProduct(slug, signal) {
   return data[0] ? toProduct(data[0]) : null
 }
 
+/** Current price, sizes and stock for the products in the bag. */
+export async function getProductsByIds(ids) {
+  const { data } = await select({ id: `in.(${ids.join(',')})` })
+  return data.map(toProduct)
+}
+
 export async function listRelated(product, signal, limit = 4) {
   if (isDemo) {
     const { demoRows } = await import('../data/products')

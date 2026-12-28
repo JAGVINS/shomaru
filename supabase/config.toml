@@ -1,0 +1,6 @@
+project_id = "shomaru"
+
+# Guests can order, so there is no user token to verify. The function validates
+# its input and the database decides prices and stock.
+[functions.create-cod-order]
+verify_jwt = false

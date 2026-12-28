@@ -1,0 +1,161 @@
+SHOMARU - HOW SUPABASE IS INTEGRATED
+====================================
+
+STATUS (28 December 2026)
+-------------------------
+Done:     Project URL and publishable key are set in .env, and Supabase accepts them.
+Done:     Frontend code for reading products (list, search, filter, detail).
+Done:     Database tables and sample products are in the Supabase project.
+Done:     Checkout and Cash on Delivery code, tested on a local copy.
+PENDING:  Turn on ordering in the Supabase project (section 8). Until then,
+          "Place Order" shows an error.
+Not built yet: login/register, online payments, order alerts, admin screens.
+
+
+1. CREATE THE TABLES (already done for this project, using method A)
+--------------------------------------------------------------------
+Use ONE of these two methods, not both.
+
+Method A - Supabase dashboard
+  1. Open the project at https://supabase.com/dashboard and go to SQL Editor.
+  2. Paste and run supabase/migrations/202612220001_initial_schema.sql
+  3. Paste and run supabase/migrations/202612220002_public_product_read.sql
+
+Method B - Supabase CLI, for a NEW project only (creates everything, including
+the section 8 migration)
+  npx supabase login
+  npx supabase link --project-ref slxzrwivpbsjduqzcnzc
+  npx supabase db push
+
+Optional sample products (development only, never on the live store):
+  run supabase/seed.sql in the SQL Editor. It adds 14 invented products.
+
+Then run "npm run dev" and open /shop.
+
+
+2. CREDENTIALS
+--------------
+File: .env (ignored by git, so each developer creates their own from .env.example)
+
+  VITE_SUPABASE_URL        the project URL
+  VITE_SUPABASE_ANON_KEY   the publishable key (starts with sb_publishable_)
+
+- Vite reads .env only at startup. Restart "npm run dev" after changing it.
+- On Netlify, add the same two variables in the site's environment variables,
+  then redeploy.
+- The publishable key is meant to be visible in the browser. The access rules
+  in section 5 are what protect the data.
+- NEVER put a secret key (sb_secret_...) or service_role key in a VITE_ variable.
+  Every VITE_ value is shipped to visitors.
+
+
+3. HOW THE CODE CONNECTS
+------------------------
+  .env
+    -> src/lib/supabase.js        connection: base URL, key, image URLs
+    -> src/services/products.js   product queries
+    -> src/pages/*.vue            Home, Shop and Product pages
+
+src/lib/supabase.js
+  Creates an axios client for Supabase's REST API (<project URL>/rest/v1) and
+  sends the key in the "apikey" header. Also exports:
+    isSupabaseConfigured   true when both .env values are set
+    publicImageUrl(path)   full URL of a file in the product-images bucket
+
+src/services/products.js
+  listProducts()   shop page: search, category, price, sorting, 12 per page
+  listFeatured()   featured products
+  getProduct()     one product, by its slug
+  listRelated()    other products in the same category
+
+Without credentials, "npm run dev" shows demo products from src/data/products.js.
+With credentials set, demo products are never used.
+
+
+4. DATABASE TABLES
+------------------
+  products      catalogue
+  profiles      customer name, phone and address
+  admin_users   which users are admins
+  orders        customer orders
+  order_items   products inside each order
+
+Storage bucket: product-images (public; WebP, AVIF, JPEG or PNG; up to 8 MB each)
+
+The website reads "products" and saves to "orders" and "order_items". The cart is kept in the visitor's
+browser (localStorage), not in Supabase.
+
+
+5. ACCESS RULES (Row Level Security)
+------------------------------------
+RLS is enabled on every table by the migrations.
+  - Anyone can read products where is_active = true.
+  - Only admins can add or edit products and upload images.
+  - Customers can read and edit only their own profile, and read only their
+    own orders.
+  - The browser cannot write orders directly. The create-cod-order Edge Function
+    does it, after the database checks prices, sizes and stock.
+
+
+6. ADDING A PRODUCT
+-------------------
+Dashboard > Table Editor > products > Insert row:
+  name, slug        slug must be unique, e.g. classic-oxford
+  category          must match a name in src/data/catalog.js exactly
+  price             whole rupees, e.g. 2999
+  compare_at_price  optional old price; cannot be lower than price
+  images            JSON list, e.g. ["classic-oxford/front.webp"] for a file in
+                    the product-images bucket, or full https:// URLs
+  available_sizes   e.g. {6,7,8,9,10}
+  stock_quantity    0 shows the product as sold out
+  is_active         must be true, otherwise the product is hidden
+  is_featured       true marks it as featured (Best Sellers)
+
+
+7. TROUBLESHOOTING
+------------------
+"Could not find the table 'public.products'" (404, PGRST205)
+    The tables are missing. Do section 1.
+401 / "Invalid API key"
+    Check the key in .env and restart the dev server.
+Shop loads but is empty
+    No products yet, or is_active is false.
+"Demo catalogue" banner is showing
+    .env is missing or incomplete, or the dev server was not restarted.
+"Place Order" says the order could not be confirmed
+    Section 8 is not done, or see Dashboard > Edge Functions >
+    create-cod-order > Logs.
+
+
+8. TURN ON CASH ON DELIVERY ORDERS (do this once)
+-------------------------------------------------
+  1. In the SQL Editor, paste and run
+     supabase/migrations/202612280001_create_cod_order.sql
+  2. From the project folder, run:
+       npx supabase login
+       npx supabase functions deploy create-cod-order --project-ref slxzrwivpbsjduqzcnzc --use-api
+No secret needs to be copied; Supabase gives the function its own key.
+
+How an order is saved:
+  src/pages/Checkout.vue
+    -> src/services/orders.js
+    -> Edge Function supabase/functions/create-cod-order (checks the details)
+    -> database function create_cod_order (checks price, size and stock, then
+       saves the order and reduces stock together)
+    -> src/pages/OrderConfirmed.vue
+
+Shipping is Rs 99, free from Rs 2,999. To change it, edit BOTH
+src/data/catalog.js and the create_cod_order database function.
+
+
+9. HANDLING ORDERS
+------------------
+Dashboard > Table Editor > orders. New orders have order_status = pending.
+  - The customer's order number is the first 8 characters of the order's id.
+  - Products and sizes are in order_items, matched by order_id.
+  - Change order_status: pending > confirmed > processing > shipped > delivered
+  - After collecting the cash, change payment_status to paid.
+  - If you set an order to cancelled, add the stock back in products yourself.
+A mobile number can have at most 3 pending orders in 24 hours. This slows down
+fake orders but does not stop someone using many numbers.
+There are no new-order alerts yet, so check this table regularly.

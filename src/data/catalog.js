@@ -15,4 +15,9 @@ export const SORTS = {
 export const PAGE_SIZE = 12
 export const MAX_QTY = 8
 
+// Keep in step with create_cod_order() in supabase/migrations.
+export const FREE_SHIPPING_FROM = 2999
+export const SHIPPING_CHARGE = 99
+export const shippingFor = subtotal => (subtotal >= FREE_SHIPPING_FROM ? 0 : SHIPPING_CHARGE)
+
 export const formatPrice = n => `₹${n.toLocaleString('en-IN')}`

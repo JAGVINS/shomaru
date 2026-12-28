@@ -12,5 +12,12 @@ export const rest = axios.create({
   headers: { apikey: anonKey },
 })
 
+// Edge Functions: server-side code for anything the browser must not decide.
+export const functions = axios.create({
+  baseURL: `${url}/functions/v1`,
+  timeout: 20000,
+  headers: { apikey: anonKey },
+})
+
 export const publicImageUrl = path =>
   `${url}/storage/v1/object/public/product-images/${path.split('/').map(encodeURIComponent).join('/')}`

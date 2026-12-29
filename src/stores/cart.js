@@ -25,7 +25,12 @@ export const useCart = defineStore('cart', {
   },
   actions: {
     persist() {
-      localStorage.setItem(KEY, JSON.stringify(this.items))
+      // Storage can be full or blocked; the bag still works until the page closes.
+      try { localStorage.setItem(KEY, JSON.stringify(this.items)) } catch { /* not saved */ }
+    },
+    /** Pick up changes made in another tab. */
+    reload(event) {
+      if (event.key === KEY || event.key === null) this.items = load()
     },
     add(product, size, qty = 1) {
       if (!product || !size) return
@@ -55,6 +60,7 @@ export const useCart = defineStore('cart', {
         }
         i.name = p.name
         i.price = p.price
+        i.image = p.image
         wanted.set(p.id, (wanted.get(p.id) || 0) + i.qty)
         if (wanted.get(p.id) > p.stock) {
           problems.add(p.stock ? `Only ${p.stock} of ${p.name} left. Please reduce the quantity.` : `${p.name} is sold out. Please remove it from your bag.`)

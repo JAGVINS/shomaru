@@ -2,23 +2,30 @@
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { formatPrice, shippingFor } from '../data/catalog'
+import { STATES } from '../data/states'
 import { getProductsByIds, isDemo } from '../services/products'
 import { placeCodOrder } from '../services/orders'
 import { useCart } from '../stores/cart'
 import { usePageMeta } from '../composables/usePageMeta'
+import FormField from '../components/FormField.vue'
 
 const cart = useCart()
 const router = useRouter()
 const shipping = computed(() => shippingFor(cart.total))
 
+const STATE_OPTIONS = [{ value: '', label: '' }, ...STATES.map(s => ({ value: s, label: s }))]
 const FIELDS = [
   { key: 'name', label: 'Full name', autocomplete: 'name', max: 100, test: v => v.length >= 2, hint: 'Please enter your full name.' },
   { key: 'email', label: 'Email', type: 'email', autocomplete: 'email', max: 254, test: v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), hint: 'Please enter a valid email address.' },
-  { key: 'phone', label: 'Mobile number', type: 'tel', autocomplete: 'tel', max: 16, test: v => /^(\+?91|0)?[6-9]\d{9}$/.test(v.replace(/[\s-]/g, '')), hint: 'Please enter a 10-digit Indian mobile number.' },
-  { key: 'address', label: 'Full address', autocomplete: 'street-address', max: 300, test: v => v.length >= 8, hint: 'Please enter your house number, street and area.' },
-  { key: 'city', label: 'City', autocomplete: 'address-level2', max: 80, test: v => v.length >= 2, hint: 'Please enter your city.' },
-  { key: 'state', label: 'State', autocomplete: 'address-level1', max: 80, test: v => v.length >= 2, hint: 'Please enter your state.' },
+  { key: 'phone', label: 'Mobile number', type: 'tel', inputmode: 'tel', autocomplete: 'tel-national', prefix: '+91', max: 16, test: v => /^(\+?91|0)?[6-9]\d{9}$/.test(v.replace(/[\s-]/g, '')), hint: 'Please enter a 10-digit Indian mobile number.' },
+  { key: 'address', label: 'House no., street and area', as: 'textarea', autocomplete: 'street-address', max: 300, test: v => v.length >= 8, hint: 'Please enter your house number, street and area.' },
   { key: 'pincode', label: 'PIN code', autocomplete: 'postal-code', inputmode: 'numeric', max: 6, test: v => /^[1-9]\d{5}$/.test(v), hint: 'Please enter a 6-digit PIN code.' },
+  { key: 'city', label: 'City', autocomplete: 'address-level2', max: 80, test: v => v.length >= 2, hint: 'Please enter your city.' },
+  { key: 'state', label: 'State', as: 'select', options: STATE_OPTIONS, autocomplete: 'address-level1', max: 80, test: v => v.length >= 2, hint: 'Please select your state.' },
+]
+const GROUPS = [
+  { title: 'Contact details', fields: FIELDS.slice(0, 3) },
+  { title: 'Delivery address', fields: FIELDS.slice(3) },
 ]
 const form = reactive(Object.fromEntries(FIELDS.map(f => [f.key, ''])))
 const errors = reactive({})
@@ -38,6 +45,14 @@ async function refresh() {
   }
 }
 onMounted(refresh)
+
+// Check a field on leaving it, but don't nag about ones not filled in yet.
+function check(f) {
+  // The +91 is already shown, so drop one typed or filled in by the browser.
+  if (f.key === 'phone') form.phone = form.phone.trim().replace(/^(\+91|91(?=(?:[\s-]*\d){10}$)|0)[\s-]*/, '')
+  const value = form[f.key].trim()
+  if (value && !f.test(value)) errors[f.key] = f.hint
+}
 
 async function showInvalid(keys) {
   for (const f of FIELDS) errors[f.key] = keys.includes(f.key) ? f.hint : ''
@@ -88,10 +103,10 @@ usePageMeta('Checkout')
     <div v-else-if="status === 'error'" class="empty" role="alert"><h2>We couldn't load your order just now.</h2><button class="button" @click="refresh">Try again</button></div>
     <form v-else class="cart-layout" novalidate @submit.prevent="submit">
       <div class="checkout-fields">
-        <label v-for="f in FIELDS" :key="f.key" :class="`field-${f.key}`">{{f.label}}
-          <input :id="`checkout-${f.key}`" v-model="form[f.key]" :type="f.type || 'text'" :inputmode="f.inputmode" :autocomplete="f.autocomplete" :maxlength="f.max" :aria-invalid="Boolean(errors[f.key])" :aria-describedby="`checkout-${f.key}-error`" required @input="errors[f.key] = ''">
-          <span :id="`checkout-${f.key}-error`" class="error">{{errors[f.key]}}</span>
-        </label>
+        <fieldset v-for="g in GROUPS" :key="g.title">
+          <legend>{{g.title}}</legend>
+          <FormField v-for="f in g.fields" :id="`checkout-${f.key}`" :key="f.key" v-model="form[f.key]" :class="`field-${f.key}`" :as="f.as" :options="f.options" :label="f.label" :prefix="f.prefix" :error="errors[f.key]" :type="f.type" :inputmode="f.inputmode" :autocomplete="f.autocomplete" :maxlength="f.as === 'select' ? undefined : f.max" required @update:model-value="errors[f.key] = ''" @blur="check(f)"/>
+        </fieldset>
       </div>
       <aside class="summary">
         <h2>Order summary</h2>

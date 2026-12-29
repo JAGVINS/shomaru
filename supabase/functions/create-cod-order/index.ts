@@ -1,6 +1,7 @@
 // Public endpoint: validates a guest's Cash on Delivery order and saves it
 // through public.create_cod_order(), which only the secret key may call.
 import { createClient } from 'npm:@supabase/supabase-js@2'
+import { type Order, sendOrderEmail } from './notify.ts'
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -61,6 +62,24 @@ function parse(body: any) {
   return { customer, address, items, invalid }
 }
 
+// The order is already saved, so a failed email is only logged.
+async function notifyOwner(orderId: string) {
+  const apiKey = Deno.env.get('RESEND_API_KEY')
+  const to = Deno.env.get('ORDER_NOTIFY_EMAIL')
+  if (!apiKey || !to) return
+  try {
+    const { data, error } = await supabase.from('orders')
+      .select('id, customer_name, customer_email, customer_phone, shipping_address, subtotal, shipping_charge, total_amount, order_items(product_name, selected_size, quantity, subtotal)')
+      .eq('id', orderId)
+      .order('id', { referencedTable: 'order_items' })
+      .single()
+    if (error) throw error
+    await sendOrderEmail(data as unknown as Order, apiKey, to, Deno.env.get('ORDER_FROM_EMAIL') || 'SHOMARU Orders <onboarding@resend.dev>')
+  } catch (e) {
+    console.error('order email failed', orderId, e instanceof Error ? e.message : e)
+  }
+}
+
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
   if (req.method !== 'POST') return reply(405, { error: 'METHOD_NOT_ALLOWED' })
@@ -84,5 +103,8 @@ Deno.serve(async req => {
     console.error('create_cod_order failed', error.code, error.message)
     return reply(500, { error: 'SERVER_ERROR' })
   }
+  // Runs after the reply, so the customer never waits for it.
+  // @ts-ignore EdgeRuntime is provided by Supabase
+  EdgeRuntime.waitUntil(notifyOwner(data.id))
   return reply(200, data)
 })

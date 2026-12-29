@@ -20,7 +20,7 @@ banner. Production builds never use demo data; without credentials they show an 
    ```sh
    npx supabase login
    npx supabase link --project-ref <project-ref>
-   npx supabase db push
+   npx supabase db push --remote
    npx supabase functions deploy create-cod-order --use-api
    ```
 2. For a development project only, load the sample products by running `supabase/seed.sql`
@@ -28,6 +28,21 @@ banner. Production builds never use demo data; without credentials they show an 
 3. Copy `.env.example` to `.env` and fill in the project URL and the anon (publishable) key.
    Never put the service-role/secret key here: every `VITE_` value ships to the browser.
 4. Restart `npm run dev`. The demo banner disappears once both values are set.
+
+## New order emails
+
+Every saved order can be emailed to the shop owner, with a link to WhatsApp the customer.
+
+1. Sign up at https://resend.com **with the address that should receive the orders** and create an API key.
+   Without a verified domain, Resend only delivers to the account's own address.
+2. Save the settings as Supabase secrets (never in `.env`), then deploy the function:
+   ```sh
+   npx supabase secrets set RESEND_API_KEY=<key> ORDER_NOTIFY_EMAIL=<owner email>
+   npx supabase functions deploy create-cod-order --use-api
+   ```
+3. Optional, after verifying a domain in Resend: set `ORDER_FROM_EMAIL="SHOMARU <orders@your-domain>"`.
+
+If no email arrives, check spam, then the function's logs in the Supabase dashboard. Orders are saved either way.
 
 ## Deploy to Netlify
 

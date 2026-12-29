@@ -1,10 +1,17 @@
 <script setup>
 import { computed, onWatcherCleanup, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { Search, X } from 'lucide-vue-next'
 import { CATEGORIES, PAGE_SIZE, PRICE_BANDS, SORTS } from '../data/catalog'
 import { listProducts } from '../services/products'
 import { usePageMeta } from '../composables/usePageMeta'
+import FormField from '../components/FormField.vue'
 import ProductGrid from '../components/ProductGrid.vue'
+
+const labelled = entries => Object.entries(entries).map(([value, { label }]) => ({ value, label }))
+const CATEGORY_OPTIONS = [{ value: '', label: 'All categories' }, ...CATEGORIES.map(c => ({ value: c, label: c }))]
+const PRICE_OPTIONS = [{ value: '', label: 'Any price' }, ...labelled(PRICE_BANDS)]
+const SORT_OPTIONS = labelled(SORTS)
 
 const route = useRoute()
 const router = useRouter()
@@ -40,6 +47,11 @@ watch(search, v => {
   onWatcherCleanup(() => clearTimeout(timer))
 })
 
+function clearSearch() {
+  search.value = ''
+  document.getElementById('shop-search')?.focus()
+}
+
 // Compare by value: unrelated navigation must not refetch.
 watch([() => JSON.stringify(filters.value), attempt], async () => {
   const controller = new AbortController()
@@ -67,18 +79,14 @@ usePageMeta(() => filters.value.category || 'Shop', () => `Browse SHOMARU ${filt
     <p class="eyebrow">SHOMARU / COLLECTION</p>
     <h1>Find your footing.</h1>
     <div class="shop-tools">
-      <input v-model="search" type="search" maxlength="80" placeholder="Search footwear…" aria-label="Search footwear">
-      <select :value="filters.category" aria-label="Category" @change="setFilter('category', $event.target.value)">
-        <option value="">All categories</option>
-        <option v-for="c in CATEGORIES" :key="c" :value="c">{{c}}</option>
-      </select>
-      <select :value="filters.price" aria-label="Price" @change="setFilter('price', $event.target.value)">
-        <option value="">Any price</option>
-        <option v-for="(b, key) in PRICE_BANDS" :key="key" :value="key">{{b.label}}</option>
-      </select>
-      <select :value="filters.sort" aria-label="Sort" @change="setFilter('sort', $event.target.value)">
-        <option v-for="(s, key) in SORTS" :key="key" :value="key">{{s.label}}</option>
-      </select>
+      <div class="search-box" role="search">
+        <Search aria-hidden="true"/>
+        <input id="shop-search" v-model="search" type="search" maxlength="80" placeholder="Search footwear…" aria-label="Search footwear" autocomplete="off" enterkeyhint="search">
+        <button v-if="search" type="button" aria-label="Clear search" @click="clearSearch"><X aria-hidden="true"/></button>
+      </div>
+      <FormField id="shop-category" as="select" label="Category" :options="CATEGORY_OPTIONS" :class="{ active: filters.category }" :model-value="filters.category" @update:model-value="v => setFilter('category', v)"/>
+      <FormField id="shop-price" as="select" label="Price" :options="PRICE_OPTIONS" :class="{ active: filters.price }" :model-value="filters.price" @update:model-value="v => setFilter('price', v)"/>
+      <FormField id="shop-sort" as="select" label="Sort by" :options="SORT_OPTIONS" :model-value="filters.sort" @update:model-value="v => setFilter('sort', v)"/>
     </div>
     <p v-if="!error" class="result-count" role="status">{{loading ? 'Loading…' : `${total} ${total === 1 ? 'style' : 'styles'}`}}</p>
     <ProductGrid :products="items" :loading="loading" :error="error" :skeletons="8" @retry="attempt++"/>

@@ -3,7 +3,21 @@ import { functions, isSupabaseConfigured } from '../lib/supabase'
 const ATTEMPT = 'shomaru-order-attempt'
 const LAST = 'shomaru-last-order'
 
-const read = key => { try { return JSON.parse(sessionStorage.getItem(key)) } catch { return null } }
+// Session storage can be full or blocked. Memory keeps retries and the
+// confirmation page working, so a saved order is never reported as failed.
+const memory = {}
+const read = key => {
+  if (memory[key]) return memory[key]
+  try { return JSON.parse(sessionStorage.getItem(key)) } catch { return null }
+}
+function write(key, value) {
+  memory[key] = value
+  try { sessionStorage.setItem(key, JSON.stringify(value)) } catch { /* memory only */ }
+}
+function forget(key) {
+  delete memory[key]
+  try { sessionStorage.removeItem(key) } catch { /* memory only */ }
+}
 
 // Retrying the same order reuses its key, so a lost reply cannot create a duplicate.
 function keyFor(order) {
@@ -15,7 +29,7 @@ function keyFor(order) {
   b[8] = (b[8] & 0x3f) | 0x80
   const hex = [...b].map(x => x.toString(16).padStart(2, '0')).join('')
   const key = hex.replace(/^(.{8})(.{4})(.{4})(.{4})/, '$1-$2-$3-$4-')
-  sessionStorage.setItem(ATTEMPT, JSON.stringify({ fingerprint, key }))
+  write(ATTEMPT, { fingerprint, key })
   return key
 }
 
@@ -28,14 +42,14 @@ export async function placeCodOrder(customer, items, expectedTotal) {
     expected_total: expectedTotal,
   }
   const { data } = await functions.post('/create-cod-order', { ...order, idempotency_key: keyFor(order) })
-  sessionStorage.removeItem(ATTEMPT)
+  forget(ATTEMPT)
   // Guests cannot read orders back, so keep what the confirmation page shows.
-  sessionStorage.setItem(LAST, JSON.stringify({
+  write(LAST, {
     number: data.id.slice(0, 8).toUpperCase(),
     total: data.total,
     phone: customer.phone,
     items: items.map(i => ({ name: i.name, size: i.size, qty: i.qty })),
-  }))
+  })
 }
 
 export const lastOrder = () => read(LAST)

@@ -7,6 +7,7 @@ import { usePageMeta } from '../composables/usePageMeta'
 import { useCart } from '../stores/cart'
 import ProductGrid from '../components/ProductGrid.vue'
 import ProductImage from '../components/ProductImage.vue'
+import QtyStepper from '../components/QtyStepper.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -63,6 +64,14 @@ function add(buy = false) {
     error.value = maxQty.value === 1 ? 'Only 1 pair is available.' : `Quantity must be between 1 and ${maxQty.value}.`
     return
   }
+  // The bag may already hold this pair, and stock is shared by all sizes.
+  const inBag = cart.items.filter(i => i.id === product.value.id)
+  const sameSize = inBag.find(i => i.size === size.value)?.qty ?? 0
+  const room = Math.min(MAX_QTY - sameSize, product.value.stock - inBag.reduce((sum, i) => sum + i.qty, 0))
+  if (n > room) {
+    error.value = room > 0 ? `You can add only ${room} more. Some are already in your bag.` : 'Your bag already has the most you can order.'
+    return
+  }
   error.value = ''
   cart.add(product.value, size.value, n)
   if (buy) router.push('/cart')
@@ -91,8 +100,8 @@ usePageMeta(
         <template v-if="available">
           <b id="size-label">Choose your size (India)</b>
           <div class="sizes" role="group" aria-labelledby="size-label"><button v-for="s in product.sizes" :key="s" :class="{ active: size === s }" :aria-pressed="size === s" @click="size = s; error = ''">{{s}}</button></div>
-          <label>Quantity <input v-model.number="qty" type="number" min="1" :max="maxQty"></label>
-          <span v-if="product.stock <= 5" class="low-stock">Only {{product.stock}} left</span>
+          <div class="qty-row"><b>Quantity</b><QtyStepper v-model="qty" :max="maxQty"/>
+          <span v-if="product.stock <= 5" class="low-stock">Only {{product.stock}} left</span></div>
           <p class="error" role="alert">{{error}}</p>
           <p class="notice" role="status">{{notice}}</p>
           <div class="actions"><button class="button" @click="add()">Add to Bag</button><button class="button outline" @click="add(true)">Buy Now</button></div>
